@@ -1,0 +1,11 @@
+extern double x,y,z,t,last;
+extern char entry[24],pending;
+extern int angle,err,shift,solo;
+void key(char k);
+void keys(const char *s);
+typedef struct {char code; const char *label; char alt; const char *gold;} Cap;
+extern const Cap caps[40];
+void press(int i);
+extern int page,src,dst;
+const char *title(void);
+const char *unit(int i);
