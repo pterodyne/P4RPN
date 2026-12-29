@@ -13,7 +13,7 @@ static lv_obj_t *text(lv_obj_t *parent,const char *str,int color,const lv_font_t
 static int width,height;
 static void refresh(void){
     char s[120];
-    snprintf(s,sizeof s,"RPN  43      %s      %s%s",angle==0?"DEG":angle==1?"RAD":"GRAD",shift?"f   ":"",pending=='S'?"STO 0-9":pending=='R'?"RCL 0-9":"");
+    snprintf(s,sizeof s,"%s      %s%s",angle==0?"DEG":angle==1?"RAD":"GRAD",shift?"f   ":"",pending=='S'?"STO 0-9":pending=='R'?"RCL 0-9":"");
     if(page)snprintf(s,sizeof s,"%s   %d/11     %s%s%s",title(),page,
         src<0?"Choose FROM":unit(src),src<0?"":"  >  ",src<0?"":dst<0?"Choose TO":unit(dst));
     lv_label_set_text(status,s);
@@ -53,8 +53,22 @@ void battery(int mv){
 }
 static int current,next_turn;
 static lv_obj_t *rotation_label,*done;
+static bool lefty;
+static lv_obj_t *hand,*hand_label;
+static void place_wide(lv_obj_t *button,int slot){
+    int half=(slot/20)^lefty;
+    lv_obj_set_pos(button,8+half*396+slot%5*78,175+(slot%20)/5*75);
+}
+static int key_slot(int i){return i==15?38:i==39?15:i==38?16:i;}
 static void settings(lv_event_t *e){
     int i=(intptr_t)lv_event_get_user_data(e);
+    if(i==6){
+        lefty=!lefty;
+        lv_label_set_text(heading,save_lefty(lefty)?"Display timeout":"Session only - not saved");
+        if(width==800)for(int j=0;j<40;j++)if(j!=16)place_wide(buttons[j],key_slot(j));
+    }
+    lv_label_set_text(hand_label,lefty?"Lefty (landscape): ON":"Lefty (landscape): OFF");
+    lv_obj_set_style_bg_color(hand,lv_color_hex(lefty?0x167666:0x33383e),0);
     if(i==5){
         if(current!=next_turn && !rotate_and_restart(next_turn)){
             lv_label_set_text(heading,"Rotation not saved");return;
@@ -163,10 +177,10 @@ static void number_controls(lv_obj_t *root){
     lv_obj_add_flag(picker,LV_OBJ_FLAG_HIDDEN);
 }
 static void controls(lv_obj_t *root){
-    lv_obj_t *open=box(root,width-142,4,131,32,0x22272b);
-    lv_obj_align(text(open,"SET",0xffbf58,&lv_font_montserrat_14),LV_ALIGN_LEFT_MID,9,0);
-    bat=text(open,"",0xffffff,&lv_font_montserrat_20);
-    lv_obj_align(bat,LV_ALIGN_RIGHT_MID,-9,0);battery(0);
+    lv_obj_t *open=box(root,width-84,4,74,32,0x22272b);
+    lv_obj_center(text(open,"SET",0xffbf58,&lv_font_montserrat_14));
+    bat=text(root,"",0xffffff,&lv_font_montserrat_20);
+    lv_obj_set_pos(bat,20,10);battery(0);
     lv_obj_add_event_cb(open,settings,LV_EVENT_CLICKED,(void*)(intptr_t)-1);
     menu=box(root,0,0,width,height,0x202327);
     lv_obj_align(text(menu,"P4RPN   /   SETTINGS",0xffbf58,&lv_font_montserrat_20),LV_ALIGN_TOP_MID,0,height/2-210);
@@ -183,7 +197,11 @@ static void controls(lv_obj_t *root){
         if(i==5)done=caption;
         lv_obj_add_event_cb(item,settings,LV_EVENT_CLICKED,(void*)(intptr_t)i);
     }
-    lv_obj_align(text(menu,"First tap wakes the screen",0xe99a80,&lv_font_montserrat_20),LV_ALIGN_TOP_MID,0,height/2+184);
+    hand=box(menu,width/2-210,height/2+161,420,62,0x33383e);
+    lv_obj_set_style_radius(hand,9,0);
+    hand_label=text(hand,"",0xfff9e9,&lv_font_montserrat_20);
+    lv_obj_center(hand_label);
+    lv_obj_add_event_cb(hand,settings,LV_EVENT_CLICKED,(void*)(intptr_t)6);
     lv_obj_add_flag(menu,LV_OBJ_FLAG_HIDDEN);
     cover=box(root,0,0,width,height,0);
     lv_obj_add_flag(cover,LV_OBJ_FLAG_HIDDEN);
@@ -191,7 +209,8 @@ static void controls(lv_obj_t *root){
     lv_display_trigger_activity(NULL);
     lv_timer_create(idle,200,NULL);
 }
-void panel(int seconds,int turns){
+void panel(int seconds,int turns,bool use_lefty){
+    lefty=use_lefty;
     current=next_turn=turns;
     bool wide=turns%2;
     width=wide?800:480;height=wide?480:800;
@@ -204,17 +223,17 @@ void panel(int seconds,int turns){
     lv_obj_set_pos(glass,10,9);lv_obj_set_size(glass,width-20,158);
     lv_obj_set_style_bg_color(glass,lv_color_hex(0x130f10),0);
     lv_obj_set_style_bg_opa(glass,255,0);
-    status=text(root,"",0xffbf58,&lv_font_montserrat_14);lv_obj_set_pos(status,22,15);
+    status=text(root,"",0xffbf58,&lv_font_montserrat_14);lv_obj_set_pos(status,110,15);
 
     led=text(root,"",0xff5036,&lv_font_montserrat_32);
     for(int i=0;i<40;i++){
         if(i==16)continue;
         // Keep calculator key IDs stable; only move their touch slots.
-        int slot=i==15?38:i==39?15:i==38?16:i;
+        int slot=key_slot(i);
         const Cap *k=&caps[i];
         lv_obj_t *b=lv_button_create(root);
         if(wide){
-            lv_obj_set_pos(b,8+(slot/20)*396+slot%5*78,175+(slot%20)/5*75);
+            place_wide(b,slot);
             lv_obj_set_size(b,i==15?150:72,68);
         }else{
             lv_obj_set_pos(b,9+slot%5*94,177+slot/5*77);

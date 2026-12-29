@@ -11,6 +11,9 @@ static nvs_handle_t store;
 static adc_oneshot_unit_handle_t adc;
 static adc_cali_handle_t cal;
 
+bool save_lefty(bool enabled){
+    return store && nvs_set_u8(store,"lefty",enabled)==ESP_OK && nvs_commit(store)==ESP_OK;
+}
 bool save_timeout(int seconds){
     return store && timeout_valid(seconds) && nvs_set_u8(store,"seconds",seconds)==ESP_OK
         && nvs_commit(store)==ESP_OK;
@@ -47,8 +50,9 @@ bool rotate_and_restart(int value){
     esp_restart();
 }
 void app_main(void){
-    uint8_t seconds=60;
+    uint8_t seconds=60,lefty=0;
     if(nvs_flash_init()==ESP_OK && nvs_open("p4rpn",NVS_READWRITE,&store)==ESP_OK){
+        if(nvs_get_u8(store,"lefty",&lefty)!=ESP_OK || lefty>1)lefty=0;
         if(nvs_get_u8(store,"seconds",&seconds)!=ESP_OK || !timeout_valid(seconds))seconds=60;
         if(nvs_get_u8(store,"turns",&turns)!=ESP_OK || turns>3)turns=0;
     }
@@ -59,7 +63,7 @@ void app_main(void){
     lv_indev_t *input=bsp_display_get_input_dev();
     read_touch=lv_indev_get_read_cb(input);
     lv_indev_set_read_cb(input,mapped_touch);
-    panel(seconds,turns);
+    panel(seconds,turns,lefty);
     start_adc();
     ESP_ERROR_CHECK(bsp_display_backlight_on());
     esp_lv_adapter_unlock();

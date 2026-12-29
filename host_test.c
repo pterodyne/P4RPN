@@ -17,6 +17,8 @@ static void shot(const char *file){
     lv_refr_now(NULL);FILE *f=fopen(file,"wb");assert(f);
     for(unsigned i=0;i<sizeof pixels;i+=3){fputc(pixels[i+2],f);fputc(pixels[i+1],f);fputc(pixels[i],f);}fclose(f);
 }
+static bool handed;
+bool save_lefty(bool value){handed=value;return true;}
 int main(int argc,char **argv){
     if(argc>2 || (argc==2 && (argv[1][0]<'0'||argv[1][0]>'3'||argv[1][1])))return 2;
     int turn=argc>1?atoi(argv[1]):0,wide=turn%2;
@@ -24,7 +26,7 @@ int main(int argc,char **argv){
     lv_display_set_color_format(d,LV_COLOR_FORMAT_RGB888);
     lv_display_set_buffers(d,pixels,NULL,sizeof pixels,LV_DISPLAY_RENDER_MODE_FULL);
     lv_display_set_flush_cb(d,flush);
-    panel(60,turn);battery(0);keys("3=4+5*");refresh();
+    panel(60,turn,false);battery(0);keys("3=4+5*");refresh();
     assert(lv_color_eq(lv_obj_get_style_bg_color(buttons[15],0),lv_color_hex(0xff851b)));
     assert(lv_color_eq(lv_obj_get_style_bg_color(buttons[19],0),lv_color_hex(0xc52832)));
     shot(wide?"landscape.rgb":"science.rgb");
@@ -45,6 +47,11 @@ int main(int argc,char **argv){
         click(cx-100,cy+110);assert(next_turn==(turn+i+1)%4);
     }
     click(cx+100,cy+110);assert(x==35 && requested==-1);
+    click(width-60,22);click(cx,cy+188);click(cx+100,cy+110);
+    assert(handed && hit(45,wide?208:210)==buttons[wide?20:0]);
+    if(wide){assert(hit(348,432)==buttons[15] && hit(445,432)==buttons[39]);shot("lefty.rgb");}
+    click(width-60,22);click(cx,cy+188);click(cx+100,cy+110);
+    assert(!handed);
     lv_tick_inc(120000);idle(NULL);click(52,210);assert(lit && x==35);
     int row=height-52,tools=wide?row:440;
     assert(hit(width-50,row)==buttons[15] && hit(width-132,row)==buttons[15]);
