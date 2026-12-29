@@ -150,7 +150,7 @@ void panel(int seconds,int turns){
         lv_obj_set_style_radius(b,7,0);
         lv_obj_set_style_shadow_width(b,0,0);
         int digit=(i>=20 && i%5>=1 && i%5<=3 && i!=38);
-        int bg=i==10?0xf5af38:i==15?0xb55a32:digit?0x51565a:0x33383e;
+        int bg=i==10?0xf5af38:i==15?0xffdc40:i==19?0xc52832:digit?0x51565a:0x33383e;
         lv_obj_set_style_bg_color(b,lv_color_hex(bg),0);
         lv_obj_set_style_bg_color(b,lv_color_hex(0x90724a),LV_STATE_PRESSED);
         buttons[i]=b;
@@ -158,7 +158,7 @@ void panel(int seconds,int turns){
             gold[i]=text(b,k->gold,0xffc260,&lv_font_montserrat_14);
             lv_obj_align(gold[i],LV_ALIGN_TOP_MID,0,5);
         }
-        lv_obj_t *l=text(b,k->label,i==10?0x181818:0xfff9e9,(wide && (i==34 || i==39))?&lv_font_montserrat_14:(digit || (i>=20 && i%5==0))?&lv_font_montserrat_32:&lv_font_montserrat_20);
+        lv_obj_t *l=text(b,k->label,(i==10 || i==15)?0x181818:0xfff9e9,(wide && (i==34 || i==39))?&lv_font_montserrat_14:(digit || (i>=20 && i%5==0))?&lv_font_montserrat_32:&lv_font_montserrat_20);
         labels[i]=l;
         lv_obj_align(l,LV_ALIGN_CENTER,0,k->alt?9:0);
         lv_obj_add_event_cb(b,tap,LV_EVENT_CLICKED,(void*)(intptr_t)i);

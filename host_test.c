@@ -25,6 +25,8 @@ int main(int argc,char **argv){
     lv_display_set_buffers(d,pixels,NULL,sizeof pixels,LV_DISPLAY_RENDER_MODE_FULL);
     lv_display_set_flush_cb(d,flush);
     panel(60,turn);battery(0);keys("3=4+5*");refresh();
+    assert(lv_color_eq(lv_obj_get_style_bg_color(buttons[15],0),lv_color_hex(0xffdc40)));
+    assert(lv_color_eq(lv_obj_get_style_bg_color(buttons[19],0),lv_color_hex(0xc52832)));
     shot(wide?"landscape.rgb":"science.rgb");
     int cx=width/2,cy=height/2;
     for(int y0=0;y0<800;y0++)for(int x0=0;x0<480;x0++){
