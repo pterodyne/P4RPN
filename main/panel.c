@@ -27,7 +27,7 @@ static void refresh(void){
             i==dst?0x167666:i==src?0xa85424:0x304958;
         lv_obj_set_style_bg_color(buttons[i],lv_color_hex(bg),0);
     }
-    lv_obj_set_style_bg_color(buttons[39],lv_color_hex(page?0x167666:0x33383e),0);
+    lv_obj_set_style_bg_color(buttons[39],lv_color_hex(page?0x167666:0x285cb0),0);
     snprintf(s,sizeof s,"T    %.10g\nZ    %.10g\nY    %.10g",t,z,y);
     lv_label_set_text(stack,solo?"":s);
     snprintf(s,sizeof s,"%.10g",x);
@@ -135,13 +135,15 @@ void panel(int seconds,int turns){
     led=text(root,"",0xff5036,&lv_font_montserrat_32);
     for(int i=0;i<40;i++){
         if(i==16)continue;
+        // Keep calculator key IDs stable; only move their touch slots.
+        int slot=i==15?38:i==39?15:i==38?16:i;
         const Cap *k=&caps[i];
         lv_obj_t *b=lv_button_create(root);
         if(wide){
-            lv_obj_set_pos(b,8+(i/20)*396+i%5*78,175+(i%20)/5*75);
+            lv_obj_set_pos(b,8+(slot/20)*396+slot%5*78,175+(slot%20)/5*75);
             lv_obj_set_size(b,i==15?150:72,68);
         }else{
-            lv_obj_set_pos(b,9+i%5*94,177+i/5*77);
+            lv_obj_set_pos(b,9+slot%5*94,177+slot/5*77);
         lv_obj_set_size(b,i==15?180:86,69);
         }
         lv_obj_set_style_pad_all(b,0,0);

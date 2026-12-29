@@ -44,7 +44,10 @@ int main(int argc,char **argv){
     }
     click(cx+100,cy+110);assert(x==35 && requested==-1);
     lv_tick_inc(120000);idle(NULL);click(52,210);assert(lit && x==35);
-    click(width-50,height-52);click(width-50,height-52);keys("C1=");click(53,279);click(wide?198:238,202);
+    int row=height-52,tools=wide?row:440;
+    assert(hit(width-50,row)==buttons[15] && hit(width-132,row)==buttons[15]);
+    keys("C7");click(width-50,row);keys("3");click(125,tools);assert(x==1);
+    click(48,tools);assert(page==1);click(48,tools);keys("C1");click(width-132,row);assert(y==1);click(53,279);click(wide?198:238,202);
     assert(page==2 && x==3.785411784);if(!wide)shot("volume.rgb");
     click(width-60,33);click(cx-100,cy+110);click(cx+100,cy+110);assert(requested==(turn+1)%4);
     printf("rotation %d, wake, timeout and conversion OK\n",turn*90);
