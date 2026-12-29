@@ -8,6 +8,10 @@
 #include "ui.h"
 
 static nvs_handle_t store;
+DisplayPrefs prefs={0,0,100,0,0};
+bool save_display(void){
+    return store && nvs_set_blob(store,"display",&prefs,sizeof prefs)==ESP_OK && nvs_commit(store)==ESP_OK;
+}
 static adc_oneshot_unit_handle_t adc;
 static adc_cali_handle_t cal;
 
@@ -19,7 +23,7 @@ bool save_timeout(int seconds){
         && nvs_commit(store)==ESP_OK;
 }
 bool light(bool on){
-    return (on?bsp_display_backlight_on():bsp_display_backlight_off())==ESP_OK;
+    return (on?bsp_display_brightness_set(prefs.brightness):bsp_display_backlight_off())==ESP_OK;
 }
 static int sample(void){
     int mv;
@@ -52,6 +56,10 @@ bool rotate_and_restart(int value){
 void app_main(void){
     uint8_t seconds=60,lefty=0;
     if(nvs_flash_init()==ESP_OK && nvs_open("p4rpn",NVS_READWRITE,&store)==ESP_OK){
+        DisplayPrefs loaded={0};
+        size_t len=sizeof loaded;
+        if(nvs_get_blob(store,"display",&loaded,&len)==ESP_OK && (len==3 || len==4 || len==sizeof loaded) && loaded.hide_stack<=1 && loaded.grouping<=1 &&
+           loaded.lcd<=1 && loaded.comma<=1 && loaded.brightness>=10 && loaded.brightness<=100 && loaded.brightness%5==0)prefs=loaded;
         if(nvs_get_u8(store,"lefty",&lefty)!=ESP_OK || lefty>1)lefty=0;
         if(nvs_get_u8(store,"seconds",&seconds)!=ESP_OK || !timeout_valid(seconds))seconds=60;
         if(nvs_get_u8(store,"turns",&turns)!=ESP_OK || turns>3)turns=0;
@@ -65,6 +73,6 @@ void app_main(void){
     lv_indev_set_read_cb(input,mapped_touch);
     panel(seconds,turns,lefty);
     start_adc();
-    ESP_ERROR_CHECK(bsp_display_backlight_on());
+    ESP_ERROR_CHECK(bsp_display_brightness_set(prefs.brightness));
     esp_lv_adapter_unlock();
 }

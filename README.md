@@ -2,11 +2,15 @@
 
 A touchscreen scientific calculator for the **Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3** (480 × 800, ST7701 / GT911). It uses classic four-level reverse Polish notation. Try `3 ENTER 4 + 5 ×` to get **35**. No equals key required.
 
+![LCD digits, decimal comma, thousands grouping and hidden stack](docs/lcd.png)
+
 | Scientific | Unit conversion | Settings |
 |:---:|:---:|:---:|
 | ![Stack and keyboard](docs/science.png) | ![US gallons to liters](docs/volume.png) | ![Timeout and rotation](docs/settings.png) |
 
-![Landscape split keyboard](docs/landscape.png)
+| Standard landscape | Display settings |
+|:---:|:---:|
+| ![Standard landscape](docs/landscape.png) | ![Display settings](docs/display.png) |
 
 These are host captures of the firmware’s LVGL UI. The host has no battery ADC, so voltage is unavailable. Physical rotation, touch alignment, battery accuracy and setting retention still need on-board checks.
 
@@ -14,9 +18,10 @@ These are host captures of the firmware’s LVGL UI. The host has no battery ADC
 
 - **ENTER** duplicates X. SWAP, roll, LAST X and ten STO/RCL registers support longer calculations. Press **f** for gold functions, including **f ANGLE** for single-line view.
 - Scientific functions include powers, roots, logarithms, trigonometry, factorial, percentages, degrees, radians and grads. Calculations use binary double precision, not a vintage ROM.
-- **H1–H3** show the last three successful calculation or conversion results, newest at the bottom (H1). They are separate from T/Z/Y. Tap a result, stack value or X for the [memory menu](docs/memory.png). Copy keeps a number on the calculator; tap a value and select Paste to recall it into X. Tap M0–M9 to replace the displayed slot immediately. These are the same registers as STO/RCL. History, clipboard and registers are RAM-only.
+- **History** shows the last three successful calculation or conversion results in shaded red rows, newest at the bottom. They are separate from T/Z/Y. Tap a history result or the current X value for the [memory menu](docs/memory.png). Copy keeps a number on the calculator; tap a value and select Paste to recall it into X. Tap M0–M9 to replace the displayed slot immediately. These are the same registers as STO/RCL. History, clipboard and registers are RAM-only.
 - **CONV** cycles through distance, volume, weight, temperature, area, speed, pressure, energy, power, time, kitchen and back to scientific mode. Choose a page, enter a value, press ENTER, then tap the source and destination units. **SCI** exits early.
-- **SET** in the upper right opens settings. Choose 10, 30, 60 (default) or 120 seconds. The backlight goes off, not the processor. Tap once to wake without entering a key.
+- **SET** beside the battery opens settings. Under **Display**, choose Standard or seven-segment LCD digits, decimal point or comma, optional thousands grouping (`1,234.56` or `1.234,56`), and brightness from 10% to 100%. **T Z Y** hides or restores the stack without changing its values or hiding history. These preferences are saved in NVS.
+- **General** controls the timeout. Choose 10, 30, 60 (default) or 120 seconds. The backlight goes off, not the processor. Tap once to wake without entering a key.
 - **Lefty (landscape)** swaps the two key groups immediately, with numbers and operators on the left and functions on the right. The preference is saved in NVS and leaves portrait unchanged. [See left-handed layout](docs/lefty.png). Battery voltage is at the upper left.
 - **Rotate** cycles clockwise through 0°, 90°, 180° and 270°. **Apply & restart** saves the rotation and restarts the display driver via a reboot. Timeout saves on selection. Both use NVS; the stack and calculator registers are volatile.
 - Voltage is sampled at [BAT_ADC](https://files.waveshare.com/wiki/ESP32-P4-WIFI6-Touch-LCD-4.3/ESP32-P4-WIFI6-Touch-LCD-4.3-schematic.pdf) on GPIO20 using the 3:1 divider. Green above 3.90 V, amber from 3.60 through 3.90 V, red below. This is an approximate rail voltage, not charge percentage or proof a cell is present. The charger status test point does not report USB insertion to the CPU.

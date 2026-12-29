@@ -2,6 +2,25 @@
 #include "policy.h"
 #include "calc.h"
 #include <stdio.h>
+#include "lcd.h"
+static int millivolts;
+#include <string.h>
+// Format only the final numeric field; never alter entry, register IDs or exponents.
+static char *format_number(char *s,size_t capacity){
+    char *start=s;
+    for(char *p=s;*p;p++)if(*p==' ' || *p=='\n')start=p+1;
+    if(*start=='-' || *start=='+')start++;
+    size_t digits=strspn(start,"0123456789");
+    if(prefs.comma && start[digits]=='.')start[digits]=',';
+    if(!prefs.grouping || digits<4 || strlen(s)+(digits-1)/3>=capacity)return s;
+    for(size_t pos=digits;pos>3;){
+        pos-=3;
+        memmove(start+pos+1,start+pos,strlen(start+pos)+1);
+        start[pos]=prefs.comma?'.':',';
+    }
+    return s;
+}
+#define localize(array) format_number((array),sizeof(array))
 static lv_obj_t *status,*rows[6],*led,*buttons[40],*labels[40],*gold[40];
 static lv_obj_t *text(lv_obj_t *parent,const char *str,int color,const lv_font_t *font){
     lv_obj_t *l=lv_label_create(parent);
@@ -14,9 +33,13 @@ static int width,height;
 static void refresh(void){
     char s[120];
     snprintf(s,sizeof s,"%s      %s%s",angle==0?"DEG":angle==1?"RAD":"GRAD",shift?"f   ":"",pending=='S'?"STO 0-9":pending=='R'?"RCL 0-9":"");
-    if(page)snprintf(s,sizeof s,"%s   %d/11     %s%s%s",title(),page,
-        src<0?"Choose FROM":unit(src),src<0?"":"  >  ",src<0?"":dst<0?"Choose TO":unit(dst));
+    if(page)snprintf(s,sizeof s,"%s %d/11 %s%s%s",title(),page,
+        src<0?"FROM?":unit(src),src<0?"":" > ",src<0?"":dst<0?"TO?":unit(dst));
+    bool second_line=page || (width<height && (pending || shift));
+    lv_obj_set_pos(status,second_line?22:179,second_line?45:17);
     lv_label_set_text(status,s);
+    lv_label_set_text(labels[37],prefs.comma?",":".");
+    battery(millivolts);
     for(int i=0;i<14;i++){
         if(gold[i])lv_obj_set_style_opa(gold[i],page?0:255,0);
         lv_label_set_text(labels[i],page?unit(i):caps[i].label);
@@ -31,14 +54,20 @@ static void refresh(void){
     double levels[]={t,z,y};
     for(int i=0;i<3;i++){
         snprintf(s,sizeof s,"%c   %.10g","TZY"[i],levels[i]);
-        lv_label_set_text(rows[i],solo?"":s);
+        lv_obj_set_style_text_font(rows[i],prefs.lcd?&faces[0].font:&lv_font_montserrat_14,0);
+        lv_label_set_text(rows[i],(solo || prefs.hide_stack)?"":localize(s));
         int age=2-i;
-        if(age<history_count)snprintf(s,sizeof s,"H%d    %.10g",age+1,history[age]);
-        else snprintf(s,sizeof s,"H%d    --",age+1);
-        lv_label_set_text(rows[i+3],solo?"":s);
+        lv_obj_t *row=rows[i+3],*area=lv_obj_get_parent(row);
+        if(solo || age>=history_count){lv_obj_add_flag(area,LV_OBJ_FLAG_HIDDEN);continue;}
+        lv_obj_remove_flag(area,LV_OBJ_FLAG_HIDDEN);
+        snprintf(s,sizeof s,"%.10g",history[age]);
+        lv_obj_set_style_text_font(row,prefs.lcd?&faces[1].font:&lv_font_montserrat_20,0);
+        lv_label_set_text(row,localize(s));
     }
-    snprintf(s,sizeof s,"%.10g",x);
-    lv_label_set_text(led,err?"Error":entry[0]?entry:s);
+    if(entry[0])snprintf(s,sizeof s,"%s",entry);
+    else snprintf(s,sizeof s,"%.10g",x);
+    lv_obj_set_style_text_font(led,prefs.lcd&&!err?&faces[2].font:&lv_font_montserrat_32,0);
+    lv_label_set_text(led,err?"Error":localize(s));
     lv_obj_align(led,LV_ALIGN_TOP_RIGHT,-22,solo?75:119);
 }
 static void tap(lv_event_t *e){press((int)(intptr_t)lv_event_get_user_data(e));refresh();}
@@ -47,8 +76,9 @@ static int delay_s;
 static const int times[]={10,30,60,120};
 void battery(int mv){
     char buf[16]="--.--V";
+    millivolts=mv;
     if(mv)snprintf(buf,sizeof buf,"%.2fV",mv/1000.0);
-    lv_label_set_text(bat,buf);
+    lv_label_set_text(bat,localize(buf));
     lv_obj_set_style_text_color(bat,lv_color_hex(tint(mv)),0);
 }
 static int current,next_turn;
@@ -127,33 +157,32 @@ static void choose_number(lv_event_t *event){
     if(solo)i=6;
     if((i==6 && err) || (i>=3 && i<6 && 5-i>=history_count))return;
     double values[]={t,z,y,history[2],history[1],history[0],x};
-    const char *names[]={"T","Z","Y","H3","H2","H1","X"};
+    const char *names[]={"T","Z","Y","History","History","History","X"};
     selected=values[i];
     char buf[64];
     snprintf(buf,sizeof buf,"%s    %.15g",names[i],selected);
-    lv_label_set_text(picked,buf);
+    lv_label_set_text(picked,localize(buf));
     for(int j=0;j<10;j++){
         double v;
         if(read_slot(j,&v))snprintf(buf,sizeof buf,"M%d    %.10g",j,v);
         else snprintf(buf,sizeof buf,"M%d    Empty",j);
-        lv_label_set_text(slots[j],buf);
+        lv_label_set_text(slots[j],localize(buf));
     }
     if(copied)snprintf(buf,sizeof buf,"Paste\n%.8g",clipboard);
-    lv_label_set_text(paste_label,copied?buf:"Paste\nEmpty");
+    lv_label_set_text(paste_label,copied?localize(buf):"Paste\nEmpty");
     lv_obj_remove_flag(picker,LV_OBJ_FLAG_HIDDEN);
 }
 static void number_controls(lv_obj_t *root){
-    for(int i=0;i<7;i++){
-        int right=i>=3 && i<6;
-        int left=right?width/2:10;
-        int top=i==6?120:36+(i%3)*28;
-        lv_obj_t *area=box(root,left,top,i==6?width-20:width/2-10,i==6?47:28,0);
-        lv_obj_set_style_bg_opa(area,LV_OPA_TRANSP,0);
-        lv_obj_add_event_cb(area,choose_number,LV_EVENT_CLICKED,(void*)(intptr_t)i);
-        if(i<6){
-            rows[i]=text(area,"",right?0x91c9ea:0xe99a80,&lv_font_montserrat_14);
-            lv_obj_align(rows[i],right?LV_ALIGN_RIGHT_MID:LV_ALIGN_LEFT_MID,right?-12:12,0);
-        }
+    lv_obj_add_flag(led,LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(led,choose_number,LV_EVENT_CLICKED,(void*)(intptr_t)6);
+    for(int i=0;i<3;i++){
+        rows[i]=text(root,"",0xe99a80,&lv_font_montserrat_14);
+        lv_obj_set_pos(rows[i],22,65+i*19);
+        lv_obj_t *area=box(root,width-234,11+i*37,217,33,0x2b191c);
+        lv_obj_set_style_radius(area,6,0);
+        lv_obj_add_event_cb(area,choose_number,LV_EVENT_CLICKED,(void*)(intptr_t)(i+3));
+        rows[i+3]=text(area,"",0xdb5851,&lv_font_montserrat_20);
+        lv_obj_align(rows[i+3],LV_ALIGN_RIGHT_MID,-8,0);
     }
     int cx=width/2,cy=height/2;
     picker=box(root,0,0,width,height,0x191d22);
@@ -176,14 +205,99 @@ static void number_controls(lv_obj_t *root){
     }
     lv_obj_add_flag(picker,LV_OBJ_FLAG_HIDDEN);
 }
+static lv_obj_t *display_page,*options[4],*slider,*percent,*notice;
+static lv_obj_t *group_btn,*group_text,*stack_btn,*stack_text;
+static void show_prefs(void){
+    lv_label_set_text(stack_text,prefs.hide_stack?"T Z Y:  OFF":"T Z Y:  ON");
+    lv_obj_set_style_bg_color(stack_btn,lv_color_hex(prefs.hide_stack?0x33383e:0x167666),0);
+    lv_label_set_text(group_text,prefs.grouping?
+        (prefs.comma?"Thousands ON  1.234,56":"Thousands ON  1,234.56"):
+        (prefs.comma?"Thousands OFF  1234,56":"Thousands OFF  1234.56"));
+    lv_obj_set_style_bg_color(group_btn,lv_color_hex(prefs.grouping?0x167666:0x33383e),0);
+    for(int i=0;i<4;i++){
+        int active=(i%2)==(i<2?prefs.lcd:prefs.comma);
+        lv_obj_set_style_bg_color(options[i],lv_color_hex(active?0x167666:0x33383e),0);
+    }
+    char s[30];snprintf(s,sizeof s,"Brightness   %u%%",(unsigned)prefs.brightness);
+    lv_label_set_text(percent,s);
+}
+static void display_action(lv_event_t *e){
+    int i=(intptr_t)lv_event_get_user_data(e);
+    if(i==-1 && current!=next_turn){lv_label_set_text(heading,"Apply or undo rotation first");return;}
+    if(i==-1){lv_obj_remove_flag(display_page,LV_OBJ_FLAG_HIDDEN);show_prefs();return;}
+    if(i==4){lv_obj_add_flag(display_page,LV_OBJ_FLAG_HIDDEN);return;}
+    if(i==5){
+        prefs.brightness=5*lv_slider_get_value(slider);
+        if(!light(true))lv_label_set_text(notice,"Backlight error");
+        show_prefs();
+        if(lv_event_get_code(e)!=LV_EVENT_RELEASED)return;
+    }else{
+        if(i==7)prefs.hide_stack=!prefs.hide_stack;
+        else if(i==6)prefs.grouping=!prefs.grouping;
+        else if(i<2)prefs.lcd=i;
+        else prefs.comma=i-2;
+        show_prefs();refresh();
+    }
+    if(!save_display())lv_label_set_text(notice,"Session only - not saved");
+}
+static void display_button(lv_obj_t *parent,int id,int x0,int y0,const char *name){
+    lv_obj_t *btn=box(parent,x0,y0,204,54,(id<0 || id==4)?0x33383e:0x167666);
+    lv_obj_set_style_radius(btn,8,0);
+    lv_obj_center(text(btn,name,0xfff9e9,&lv_font_montserrat_20));
+    lv_obj_add_event_cb(btn,display_action,LV_EVENT_CLICKED,(void*)(intptr_t)id);
+    if(id>=0 && id<4)options[id]=btn;
+}
+static void display_controls(void){
+    int cx=width/2,cy=height/2;
+    display_button(menu,-1,cx+6,cy-223,"Display");
+    display_page=box(menu,0,0,width,height,0x202327);
+    display_button(display_page,4,cx-210,cy-223,"General");
+    lv_obj_t *tab=box(display_page,cx+6,cy-223,204,54,0x167666);
+    lv_obj_set_style_radius(tab,8,0);
+    lv_obj_center(text(tab,"Display",0xfff9e9,&lv_font_montserrat_20));
+    const char *names[]={"Standard","LCD","Point   1.25","Comma   1,25"};
+    for(int i=0;i<4;i++)display_button(display_page,i,cx-210+216*(i%2),cy-122+100*(i/2),names[i]);
+    lv_obj_align(text(display_page,"Number font",0xffbf58,&lv_font_montserrat_20),LV_ALIGN_TOP_MID,0,cy-155);
+    lv_obj_align(text(display_page,"Decimal mark",0xffbf58,&lv_font_montserrat_20),LV_ALIGN_TOP_MID,0,cy-55);
+    group_btn=box(display_page,cx-210,cy+40,204,48,0x33383e);
+    lv_obj_set_style_radius(group_btn,8,0);
+    group_text=text(group_btn,"",0xfff9e9,&lv_font_montserrat_14);
+    lv_obj_center(group_text);
+    lv_obj_add_event_cb(group_btn,display_action,LV_EVENT_CLICKED,(void*)(intptr_t)6);
+    stack_btn=box(display_page,cx+6,cy+40,204,48,0x33383e);
+    lv_obj_set_style_radius(stack_btn,8,0);
+    stack_text=text(stack_btn,"",0xfff9e9,&lv_font_montserrat_20);
+    lv_obj_center(stack_text);
+    lv_obj_add_event_cb(stack_btn,display_action,LV_EVENT_CLICKED,(void*)(intptr_t)7);
+    percent=text(display_page,"",0xffbf58,&lv_font_montserrat_20);
+    lv_obj_align(percent,LV_ALIGN_TOP_MID,0,cy+92);
+    slider=lv_slider_create(display_page);
+    lv_obj_set_size(slider,380,18);lv_obj_center(slider);lv_obj_set_y(slider,140);
+    lv_slider_set_range(slider,2,20);lv_slider_set_value(slider,prefs.brightness/5,LV_ANIM_OFF);
+    lv_obj_set_style_bg_color(slider,lv_color_hex(0xff851b),LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(slider,lv_color_hex(0xff851b),LV_PART_KNOB);
+    lv_obj_add_event_cb(slider,display_action,LV_EVENT_VALUE_CHANGED,(void*)(intptr_t)5);
+    lv_obj_add_event_cb(slider,display_action,LV_EVENT_RELEASED,(void*)(intptr_t)5);
+    notice=text(display_page,"",0xffbf58,&lv_font_montserrat_14);
+    lv_obj_align(notice,LV_ALIGN_TOP_MID,0,cy+151);
+    lv_obj_t *finish=box(display_page,cx-102,cy+176,204,49,0xb55a32);
+    lv_obj_set_style_radius(finish,8,0);
+    lv_obj_t *caption=text(finish,"Done",0xfff9e9,&lv_font_montserrat_20);
+    lv_obj_center(caption);
+    lv_obj_add_event_cb(finish,display_action,LV_EVENT_CLICKED,(void*)(intptr_t)4);
+    lv_obj_add_event_cb(finish,settings,LV_EVENT_CLICKED,(void*)(intptr_t)5);
+    lv_obj_add_flag(display_page,LV_OBJ_FLAG_HIDDEN);
+}
 static void controls(lv_obj_t *root){
-    lv_obj_t *open=box(root,width-84,4,74,32,0x22272b);
+    lv_obj_t *open=box(root,96,9,74,34,0x22272b);
     lv_obj_center(text(open,"SET",0xffbf58,&lv_font_montserrat_14));
     bat=text(root,"",0xffffff,&lv_font_montserrat_20);
     lv_obj_set_pos(bat,20,10);battery(0);
     lv_obj_add_event_cb(open,settings,LV_EVENT_CLICKED,(void*)(intptr_t)-1);
     menu=box(root,0,0,width,height,0x202327);
-    lv_obj_align(text(menu,"P4RPN   /   SETTINGS",0xffbf58,&lv_font_montserrat_20),LV_ALIGN_TOP_MID,0,height/2-210);
+    lv_obj_t *tab=box(menu,width/2-210,height/2-223,204,54,0x167666);
+    lv_obj_set_style_radius(tab,8,0);
+    lv_obj_center(text(tab,"General",0xfff9e9,&lv_font_montserrat_20));
     heading=text(menu,"Display timeout",0xfff9e9,&lv_font_montserrat_20);
     lv_obj_align(heading,LV_ALIGN_TOP_MID,0,height/2-155);
     const char *names[]={"10 seconds","30 seconds","60 seconds","120 seconds","Rotate","Done"};
@@ -203,6 +317,7 @@ static void controls(lv_obj_t *root){
     lv_obj_center(hand_label);
     lv_obj_add_event_cb(hand,settings,LV_EVENT_CLICKED,(void*)(intptr_t)6);
     lv_obj_add_flag(menu,LV_OBJ_FLAG_HIDDEN);
+    display_controls();
     cover=box(root,0,0,width,height,0);
     lv_obj_add_flag(cover,LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_event_cb(cover,wake,LV_EVENT_CLICKED,NULL);
@@ -210,6 +325,9 @@ static void controls(lv_obj_t *root){
     lv_timer_create(idle,200,NULL);
 }
 void panel(int seconds,int turns,bool use_lefty){
+    build_face(&faces[0],14,&lv_font_montserrat_14);
+    build_face(&faces[1],22,&lv_font_montserrat_20);
+    build_face(&faces[2],32,&lv_font_montserrat_32);
     lefty=use_lefty;
     current=next_turn=turns;
     bool wide=turns%2;
@@ -220,6 +338,7 @@ void panel(int seconds,int turns,bool use_lefty){
     lv_obj_remove_flag(root,LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_t *glass=lv_obj_create(root);
     lv_obj_remove_style_all(glass);
+    lv_obj_remove_flag(glass,LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_pos(glass,10,9);lv_obj_set_size(glass,width-20,158);
     lv_obj_set_style_bg_color(glass,lv_color_hex(0x130f10),0);
     lv_obj_set_style_bg_opa(glass,255,0);

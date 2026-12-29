@@ -1,5 +1,8 @@
 #pragma once
 #include "lvgl.h"
+typedef struct {uint8_t lcd,comma,brightness,grouping,hide_stack;} DisplayPrefs;
+extern DisplayPrefs prefs;
+bool save_display(void);
 bool save_timeout(int seconds);
 bool light(bool on);
 void panel(int seconds,int turns,bool lefty);
