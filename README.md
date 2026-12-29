@@ -14,6 +14,7 @@ These are host captures of the firmware’s LVGL UI. The host has no battery ADC
 
 - **ENTER** duplicates X. SWAP, roll, LAST X and ten STO/RCL registers support longer calculations. Press **f** for gold functions, including **f ANGLE** for single-line view.
 - Scientific functions include powers, roots, logarithms, trigonometry, factorial, percentages, degrees, radians and grads. Calculations use binary double precision, not a vintage ROM.
+- **H1–H3** show the last three successful calculation or conversion results, newest at the bottom (H1). They are separate from T/Z/Y. Tap a result, stack value or X for the [memory menu](docs/memory.png). Copy keeps a number on the calculator; tap a value and select Paste to recall it into X. Tap M0–M9 to replace the displayed slot immediately. These are the same registers as STO/RCL. History, clipboard and registers are RAM-only.
 - **CONV** cycles through distance, volume, weight, temperature, area, speed, pressure, energy, power, time, kitchen and back to scientific mode. Choose a page, enter a value, press ENTER, then tap the source and destination units. **SCI** exits early.
 - **SET** in the upper right opens settings. Choose 10, 30, 60 (default) or 120 seconds. The backlight goes off, not the processor. Tap once to wake without entering a key.
 - **Rotate** cycles clockwise through 0°, 90°, 180° and 270°. **Apply & restart** saves the rotation and restarts the display driver via a reboot. Timeout saves on selection. Both use NVS; the stack and calculator registers are volatile.

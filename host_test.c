@@ -51,6 +51,21 @@ int main(int argc,char **argv){
     keys("C7");click(width-50,row);keys("3");click(125,tools);assert(x==1);
     click(48,tools);assert(page==1);click(48,tools);keys("C1");click(width-132,row);assert(y==1);click(53,279);click(wide?198:238,202);
     assert(page==2 && x==3.785411784);if(!wide)shot("volume.rgb");
+    assert(history_count==3 && history[0]==x && history[1]==1 && history[2]==35);
+    click(width-50,105);click(cx-140,cy+181);
+    assert(x==3.785411784 && y==1);
+    click(40,110);click(cx-95,cy-117);
+    double v;
+    assert(read_slot(0,&v) && v==1 && !read_slot(1,&v));
+    click(35,47);click(cx+90,cy-117);
+    assert(read_slot(1,&v) && v==0);
+    click(width-50,48);assert(selected==35);
+    if(!wide)shot("memory.rgb");
+    click(cx-95,cy-117);assert(read_slot(0,&v) && v==35);
+    click(width-50,77);click(cx-95,cy-117);
+    keys("C9R0");assert(x==1 && y==9);
+    refresh();click(width-40,135);click(cx,cy+180);assert(x==3.785411784 && y==1);
+    keys("C0S3");assert(read_slot(3,&v) && v==0);
     click(width-60,33);click(cx-100,cy+110);click(cx+100,cy+110);assert(requested==(turn+1)%4);
     printf("rotation %d, wake, timeout and conversion OK\n",turn*90);
 }

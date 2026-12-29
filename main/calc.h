@@ -9,3 +9,8 @@ void press(int i);
 extern int page,src,dst;
 const char *title(void);
 const char *unit(int i);
+extern double history[3];
+extern int history_count;
+int read_slot(int i,double *value);
+void store_slot(int i,double value);
+void paste_value(double value);

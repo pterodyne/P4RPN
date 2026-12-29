@@ -10,6 +10,21 @@ static int lift;
 static void push(void){t=z;z=y;y=x;}
 void keys(const char *s){while(*s)key(*s++);}
 static double reg[10];
+static unsigned occupied;
+double history[3];
+int history_count;
+static void record_result(void){
+    history[2]=history[1];history[1]=history[0];history[0]=x;
+    if(history_count<3)history_count++;
+}
+int read_slot(int i,double *value){
+    if(i<0 || i>=10 || !value || !(occupied & (1u<<i)))return 0;
+    *value=reg[i];return 1;
+}
+void store_slot(int i,double value){
+    if(i<0 || i>=10)return;
+    reg[i]=value;occupied|=1u<<i;
+}
 static void recall(double v){if(lift)push();x=v;lift=1;}
 void key(char k){
     int n=strlen(entry),digit=k>='0' && k<='9';
@@ -19,7 +34,7 @@ void key(char k){
     if(pending){
         char op=pending;pending=0;
         if(!digit)return;
-        if(op=='S'){reg[k-'0']=x;lift=1;}else recall(reg[k-'0']);
+        if(op=='S'){store_slot(k-'0',x);lift=1;}else recall(reg[k-'0']);
         return;
     }
     if(k=='V'){solo=!solo;return;}
@@ -86,7 +101,7 @@ void key(char k){
     }
     if(!isfinite(v)){err=1;return;}
     if(strchr("+-*/^m",k)){y=z;z=t;}
-    last=x;x=v;
+    last=x;x=v;record_result();
 }
 
 const Cap caps[40]={
@@ -128,7 +143,12 @@ static void convert(int i){
     const Unit *a=&pages[page].units[src],*b=&pages[page].units[i];
     double v=i==src?x:(x-a->zero)*(a->scale/b->scale)+b->zero;
     if(!isfinite(v)){err=1;src=-1;return;}
-    dst=i;last=x;x=v;entry[0]=0;lift=1;
+    dst=i;last=x;x=v;record_result();entry[0]=0;lift=1;
+}
+void paste_value(double value){
+    if(entry[0])lift=1;
+    entry[0]=err=pending=shift=0;src=dst=-1;
+    recall(value);
 }
 void press(int i){
     if(i<0 || i>=40)return;
